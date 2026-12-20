@@ -1,0 +1,202 @@
+name: Android E2E Tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      cucumber_tags:
+        description: Cucumber tag expression to execute
+        required: true
+        type: choice
+        default: 'not @template and not @demo-fail'
+        options:
+          - 'not @template and not @demo-fail'
+          - '@smoke'
+          - '@preauth'
+          - '@login'
+          - '@demo-fail'
+      api_level:
+        description: Android Emulator API level
+        required: true
+        type: choice
+        default: '34'
+        options:
+          - '34'
+          - '35'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  android-e2e:
+    name: Run Android E2E on emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      has_report: ${{ steps.generate-allure.outputs.has_report }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check ANDROID_APK_URL secret
+        env:
+          ANDROID_APK_URL: ${{ secrets.ANDROID_APK_URL }}
+        run: |
+          if [ -z "$ANDROID_APK_URL" ]; then
+            {
+              echo "## Missing \`ANDROID_APK_URL\` secret"
+              echo ""
+              echo "A headless GitHub Actions Android emulator cannot interactively sign in to Google Play Store."
+              echo ""
+              echo "To run E2E tests in CI:"
+              echo "1. Go to **Settings → Secrets and variables → Actions**."
+              echo "2. Add a repository secret named \`ANDROID_APK_URL\` pointing to a downloadable \`.apk\` (or split-APK \`.zip\`) build of \`pro.nexuzhealth.hn\`."
+              echo "3. Re-run this workflow from the **Actions** tab."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "ERROR: Repository secret ANDROID_APK_URL is not set."
+            exit 1
+          fi
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Appium drivers
+        id: appium-cache
+        uses: actions/cache@v4
+        with:
+          path: .appium
+          key: ${{ runner.os }}-appium-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Appium UiAutomator2 driver
+        if: steps.appium-cache.outputs.cache-hit != 'true'
+        run: npm run appium:install-drivers
+
+      - name: Download app artifact
+        env:
+          ANDROID_APK_URL: ${{ secrets.ANDROID_APK_URL }}
+        run: |
+          set -euo pipefail
+          curl -fSL "$ANDROID_APK_URL" -o /tmp/app-artifact
+          file_type=$(file -b /tmp/app-artifact)
+          echo "Downloaded artifact type: $file_type"
+          if echo "$file_type" | grep -qi 'Zip archive'; then
+            rm -rf /tmp/app-apks && mkdir -p /tmp/app-apks
+            unzip -q /tmp/app-artifact -d /tmp/app-apks
+            apk_count=$(find /tmp/app-apks -name '*.apk' | wc -l)
+            echo "Extracted $apk_count APK file(s)."
+            if [ "$apk_count" -eq 0 ]; then
+              echo "ERROR: ZIP archive contains no .apk files."
+              exit 1
+            fi
+          fi
+
+      - name: Enable KVM group perms
+        run: |
+          if [ -e /dev/kvm ]; then
+            sudo chmod a+rwx /dev/kvm
+          fi
+
+      - name: Run WebdriverIO + Appium tests on Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APP_PACKAGE: pro.nexuzhealth.hn
+          APP_ACTIVITY: io.flutter.embedding.android.FlutterActivity
+          ANDROID_DEVICE_NAME: Android Emulator
+          ANDROID_UDID: emulator-5554
+          CUCUMBER_TAGS: ${{ inputs.cucumber_tags }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          API_BEARER_TOKEN: ${{ secrets.API_BEARER_TOKEN }}
+          LOG_LEVEL: warn
+        with:
+          api-level: ${{ inputs.api_level }}
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            if [ -d /tmp/app-apks ]; then
+              mapfile -t apks < <(find /tmp/app-apks -name '*.apk' | sort)
+              adb install-multiple -r "${apks[@]}"
+            else
+              adb install -r /tmp/app-artifact
+            fi
+            npm run test:android
+
+      - name: Generate Allure report
+        id: generate-allure
+        if: always()
+        run: |
+          if [ -d allure-results ] && [ -n "$(ls -A allure-results)" ]; then
+            npm run allure:generate
+          fi
+          if [ -f allure-report/index.html ]; then
+            echo "has_report=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_report=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload Allure report artifact
+        if: always() && steps.generate-allure.outputs.has_report == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report-${{ github.run_number }}
+          path: allure-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload Allure report for GitHub Pages
+        if: always() && steps.generate-allure.outputs.has_report == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: allure-report
+
+      - name: Upload Appium logs artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-logs-${{ github.run_number }}
+          path: logs/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  deploy-report:
+    name: Publish Allure report to GitHub Pages
+    needs: android-e2e
+    if: always() && needs.android-e2e.outputs.has_report == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy Allure report to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Add live report link to job summary
+        if: steps.deployment.outputs.page_url != ''
+        run: |
+          {
+            echo "## Allure Report Published"
+            echo ""
+            echo "View the hosted report directly in your browser: [${{ steps.deployment.outputs.page_url }}](${{ steps.deployment.outputs.page_url }})"
+          } >> "$GITHUB_STEP_SUMMARY"

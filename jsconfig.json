@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "#pages/*": ["./src/pageobjects/*.js"],
+      "#api/*": ["./src/api/*.js"]
+    }
+  },
+  "exclude": ["node_modules", ".appium", "allure-results", "allure-report", "logs"]
+}

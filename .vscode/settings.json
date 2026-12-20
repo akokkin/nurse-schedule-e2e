@@ -1,0 +1,8 @@
+{
+  "cucumber.features": ["test/features/**/*.feature"],
+  "cucumber.glue": ["test/step-definitions/**/*.js"],
+  "[gherkin]": {
+    "editor.insertSpaces": true,
+    "editor.tabSize": 2
+  }
+}

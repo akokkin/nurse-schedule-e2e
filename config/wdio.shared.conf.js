@@ -1,4 +1,14 @@
 require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
+
+const localAppiumHome = path.resolve(__dirname, '../.appium');
+process.env.APPIUM_HOME = process.env.APPIUM_HOME || localAppiumHome;
+
+const logsDir = path.resolve(__dirname, '../logs');
+if (!fs.existsSync(logsDir)) {
+    fs.mkdirSync(logsDir, { recursive: true });
+}
 
 exports.config = {
     runner: 'local',
@@ -6,8 +16,7 @@ exports.config = {
     port: Number(process.env.APPIUM_PORT) || 4723,
     path: '/',
 
-    specs: ['../test/specs/**/*.spec.js'],
-    exclude: [],
+    specs: ['../test/features/**/*.feature'],
 
     maxInstances: 1,
 
@@ -31,10 +40,14 @@ exports.config = {
         ],
     ],
 
-    framework: 'mocha',
-    mochaOpts: {
-        ui: 'bdd',
+    framework: 'cucumber',
+    cucumberOpts: {
+        require: ['./test/step-definitions/**/*.js'],
+        // @template needs live backend access and @demo-fail fails on purpose: run them explicitly
+        tags: process.env.CUCUMBER_TAGS || 'not @template and not @demo-fail',
         timeout: 60000,
+        failFast: false,
+        retry: 0,
     },
 
     reporters: [
@@ -50,9 +63,9 @@ exports.config = {
     ],
 
     /**
-     * Capture a screenshot automatically when a test fails (attached to Allure report).
+     * Capture a screenshot automatically when a step fails (attached to Allure report).
      */
-    afterTest: async function (test, context, { error, passed }) {
+    afterStep: async function (step, scenario, { error, passed }) {
         if (error || !passed) {
             await browser.takeScreenshot();
         }

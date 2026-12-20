@@ -1,6 +1,9 @@
 # Dependencies
 node_modules/
 
+# Appium local home
+.appium/
+
 # Environment variables
 .env
 .env.*.local
