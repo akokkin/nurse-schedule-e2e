@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*.local
+
+# Test reports & logs
+allure-results/
+allure-report/
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
