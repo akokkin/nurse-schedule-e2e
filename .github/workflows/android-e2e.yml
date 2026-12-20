@@ -129,17 +129,10 @@ jobs:
           api-level: ${{ inputs.api_level }}
           arch: x86_64
           target: google_apis
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-metrics
           disable-animations: true
-          script: |
-            set -euo pipefail
-            if [ -d /tmp/app-apks ]; then
-              mapfile -t apks < <(find /tmp/app-apks -name '*.apk' | sort)
-              adb install-multiple -r "${apks[@]}"
-            else
-              adb install -r /tmp/app-artifact
-            fi
-            npm run test:android
+          script: bash -c "sed -i 's/\r$//' ./scripts/ci-run-android.sh && bash ./scripts/ci-run-android.sh"
 
       - name: Generate Allure report
         id: generate-allure
