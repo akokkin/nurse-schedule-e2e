@@ -12,6 +12,8 @@ if (!fs.existsSync(logsDir)) {
 
 exports.config = {
     runner: 'local',
+    // Appium drives the Android emulator directly; disable WDIO's auto Xvfb wrapper (breaks worker IPC on Linux CI).
+    autoXvfb: false,
     hostname: process.env.APPIUM_HOST || '127.0.0.1',
     port: Number(process.env.APPIUM_PORT) || 4723,
     path: '/',
