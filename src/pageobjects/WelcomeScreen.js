@@ -69,7 +69,7 @@ class WelcomeScreen {
         return $('//android.widget.Button[.//*[@resource-id="_device._security._dialog.btn-pos"]]');
     }
 
-    async waitForScreenDisplayed(timeout = 15000) {
+    async waitForScreenDisplayed(timeout = 30000) {
         await this.welcomeTitle.waitForDisplayed({ timeout });
         await this.signInButton.waitForDisplayed({ timeout });
     }

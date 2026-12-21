@@ -72,4 +72,13 @@ exports.config = {
             await browser.takeScreenshot();
         }
     },
+
+    /**
+     * Capture a screenshot when a scenario fails outside a step (e.g. in a Before hook).
+     */
+    afterScenario: async function (world, result) {
+        if (!result.passed) {
+            await browser.takeScreenshot().catch(() => {});
+        }
+    },
 };

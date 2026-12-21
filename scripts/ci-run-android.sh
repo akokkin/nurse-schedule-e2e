@@ -10,4 +10,22 @@ else
   adb install -r /tmp/app-artifact
 fi
 
+set +e
 npm run test:android
+status=$?
+set -e
+
+if [ "$status" -ne 0 ]; then
+  echo ""
+  echo "=== CI Failure Diagnostics ==="
+  echo "--- Focused window ---"
+  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+  echo "--- UI hierarchy (first 4000 bytes) ---"
+  adb shell uiautomator dump /sdcard/ci_fail.xml >/dev/null 2>&1 && adb shell cat /sdcard/ci_fail.xml | head -c 4000 || true
+  echo ""
+  echo "--- AndroidRuntime / Flutter errors ---"
+  adb logcat -d -t 100 AndroidRuntime:E flutter:E *:S || true
+  echo "=== End CI Failure Diagnostics ==="
+fi
+
+exit "$status"
