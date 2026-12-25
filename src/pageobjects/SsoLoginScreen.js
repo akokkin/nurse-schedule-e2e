@@ -24,7 +24,25 @@ class SsoLoginScreen {
         return $(`android=new UiSelector().textContains("${text}")`);
     }
 
+    get chromeUseWithoutAccountButton() {
+        return $('android=new UiSelector().text("Use without an account")');
+    }
+
+    get chromeDismissButton() {
+        return $('android=new UiSelector().textMatches("(?i)no thanks|got it|accept & continue|not now")');
+    }
+
+    async dismissChromeFirstRunIfShown() {
+        if (await this.chromeUseWithoutAccountButton.waitForDisplayed({ timeout: 3000 }).catch(() => false)) {
+            await this.chromeUseWithoutAccountButton.click();
+            if (await this.chromeDismissButton.waitForDisplayed({ timeout: 2000 }).catch(() => false)) {
+                await this.chromeDismissButton.click();
+            }
+        }
+    }
+
     async waitForScreenDisplayed(timeout = 30000) {
+        await this.dismissChromeFirstRunIfShown();
         await this.usernameInput.waitForDisplayed({ timeout });
         await this.passwordInput.waitForDisplayed({ timeout });
     }
