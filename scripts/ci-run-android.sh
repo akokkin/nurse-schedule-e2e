@@ -10,6 +10,10 @@ else
   adb install -r /tmp/app-artifact
 fi
 
+# Suppress background ANR dialogs and dismiss any lingering boot-time system dialog (e.g. Pixel Launcher ANR)
+adb shell settings put secure anr_show_background 0 || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+
 set +e
 npm run test:android
 status=$?

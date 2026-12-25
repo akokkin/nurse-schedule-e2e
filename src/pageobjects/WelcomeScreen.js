@@ -81,6 +81,11 @@ class WelcomeScreen {
     }
 
     async ensureOnWelcomeScreen() {
+        // Dismiss Android system ANR dialog (e.g. "Pixel Launcher isn't responding") if it pops up on slow CI emulators.
+        const anrCloseButton = $('android=new UiSelector().resourceId("android:id/aerr_close")');
+        if (await anrCloseButton.isDisplayed().catch(() => false)) {
+            await anrCloseButton.click();
+        }
         // noReset keeps state between runs: close a sign-in Chrome tab left open by a previous run.
         const currentPackage = await driver.getCurrentPackage().catch(() => '');
         if (currentPackage === 'com.android.chrome') {
