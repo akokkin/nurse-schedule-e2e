@@ -1,5 +1,9 @@
 # nurse-schedule-e2e
 
+[![BDD Dry-Run & Config Check](https://github.com/akokkin/nurse-schedule-e2e/actions/workflows/bdd-check.yml/badge.svg)](https://github.com/akokkin/nurse-schedule-e2e/actions/workflows/bdd-check.yml)
+[![Android E2E Tests](https://github.com/akokkin/nurse-schedule-e2e/actions/workflows/android-e2e.yml/badge.svg)](https://github.com/akokkin/nurse-schedule-e2e/actions/workflows/android-e2e.yml)
+[![Live Allure Report](https://img.shields.io/badge/Allure-Live%20Report-brightgreen)](https://akokkin.github.io/nurse-schedule-e2e/)
+
 Proof of Concept (PoC) Android E2E test automation framework for **Nexuzhealth Nurse** (`pro.nexuzhealth.hn`), built with **WebdriverIO v9**, **Appium 3 (`UiAutomator2`)**, **JavaScript (CommonJS)**, **BDD with Cucumber/Gherkin**, **Page Object Model (POM)**, **Axios** API layer, and **Allure** reporting.
 
 > **Status:** Working PoC with **live pre-auth BDD scenarios** verified on Android emulator (`welcomeScreen.feature` and negative SSO `login.feature`). The Axios API layer (`ShiftService`, `ShiftCalendarScreen`, and `@template` `shiftSwap.feature`) serves as a reference architecture ready to be wired to live staging endpoints once internal team access is granted.
@@ -54,10 +58,13 @@ nurse-schedule-e2e/
 │       ├── login.steps.js         # Steps for the SSO negative login scenario
 │       └── shiftSwap.steps.js     # Template steps using ShiftService
 ├── scripts/
-│   └── bdd-check.js               # Offline Cucumber dry-run validator (--strict, usage table)
+│   ├── bdd-check.js               # Offline Cucumber dry-run validator (--strict, usage table)
+│   └── ci-run-android.sh          # CI entrypoint: APK install, ANR suppression, tests & diagnostics
 ├── .appium/                       # Local isolated Appium driver home (gitignored)
 ├── .env.example                   # Environment variable template (safe to commit)
+├── .gitattributes                 # Forces LF line endings for shell scripts
 ├── .gitignore                     # Ignores node_modules, .env, .appium, allure-results, allure-report, logs
+├── eslint.config.js               # ESLint flat config (CommonJS + WebdriverIO/Appium globals)
 ├── jsconfig.json                  # Path alias support (#pages/*, #api/*) for VS Code IntelliSense
 └── package.json                   # Scripts and dependencies
 ```
@@ -103,6 +110,7 @@ nurse-schedule-e2e/
    npm run test:android:smoke     # only scenarios tagged @smoke
    npm run test:android:demo-fail # intentional failure to verify Allure failure screenshots
    npm run bdd:check              # dry-run check for undefined, duplicate/ambiguous, or unused steps without emulator
+   npm run lint                   # ESLint check across JS files
    ```
    Any tag expression works, e.g. `npx wdio run ./config/wdio.android.conf.js --cucumberOpts.tags="@template"` for the API-seeded template (needs staging access).
 
@@ -127,7 +135,7 @@ Two workflows are included under `.github/workflows/`:
 
 1. **`BDD Dry-Run & Config Check` (`bdd-check.yml`)**
    - Runs automatically on every `push` to `main`, every `pull_request`, and manually via `workflow_dispatch`.
-   - Requires **no secrets** and **no emulator**: runs `npm run bdd:check` (catches undefined, ambiguous/duplicate, and unused steps) and verifies `config/wdio.android.conf.js` loads cleanly.
+   - Requires **no secrets** and **no emulator**: runs `npm run lint` (ESLint), `npm run bdd:check` (catches undefined, ambiguous/duplicate, and unused steps), and verifies `config/wdio.android.conf.js` loads cleanly.
 
 2. **`Android E2E Tests` (`android-e2e.yml`)**
    - Triggered **manually** from the GitHub **Actions** tab (`workflow_dispatch`) with selectable inputs:
@@ -157,4 +165,4 @@ Two workflows are included under `.github/workflows/`:
 - [ ] Replace reference endpoints in `src/api/services/` with live staging/test API contracts
 - [ ] Update Page Objects and feature files to reflect real authenticated home-nurse flows (visits/rounds, patient files, care registrations)
 - [x] Add CI workflows (GitHub Actions) for BDD dry-run checks, manual Android emulator runs, and Allure report artifacts
-- [ ] Configure `ANDROID_APK_URL` secret in GitHub once an internal APK build is available
+- [x] Configure `ANDROID_APK_URL` secret in GitHub and verify live 4/4 green CI run with hosted Allure report (`https://akokkin.github.io/nurse-schedule-e2e/`)
